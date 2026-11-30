@@ -1,7 +1,6 @@
 const _ = require('lodash')
 
 const PAGE_SIZE = 10
-const FIELDS_HINT = '修改格式：修改 ID 欄位 新值\n欄位：日期、標題、金額、備註、類型'
 
 const recordBox = record => {
   const isIncome = record.type === '收入'
@@ -35,7 +34,8 @@ const recordBox = record => {
               label: '修改',
               data: JSON.stringify(['noop']),
               inputOption: 'openKeyboard',
-              fillInText: `修改 ${record.id} 金額 `,
+              // 把這筆的現有內容帶入，使用者直接改要改的欄位再送出
+              fillInText: `修改 ${record.id}\n標題 ${record.title}\n金額 ${record.money}\n備註 ${record.ps}\n日期 ${record.date.replace(/\./g, '/')}`,
             },
           },
           {
@@ -72,6 +72,12 @@ module.exports = ({ query, records, page }) => {
     action: { type: 'postback', label, data: JSON.stringify(['query', { ...query, page: targetPage }]) },
   })
   const footerButtons = _.compact([
+    {
+      type: 'button',
+      style: 'secondary',
+      height: 'sm',
+      action: { type: 'postback', label: '怎麼查詢', data: JSON.stringify(['howToQuery']) },
+    },
     query.mode === 'month' ? {
       type: 'button',
       style: 'primary',
@@ -96,7 +102,6 @@ module.exports = ({ query, records, page }) => {
           { type: 'text', text: `收入：$${income}  支出：$${spend}`, weight: 'bold', size: 'sm', wrap: true },
           { type: 'separator' },
           ...(pageRecords.length ? _.map(pageRecords, recordBox) : [{ type: 'text', text: '沒有資料', size: 'sm', color: '#888888' }]),
-          { type: 'text', text: FIELDS_HINT, size: 'xxs', color: '#AAAAAA', wrap: true },
         ],
       },
       ...(footerButtons.length ? {

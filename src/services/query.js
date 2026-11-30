@@ -36,7 +36,7 @@ exports.buildStatsReply = async yearMonth => {
   return require('../flexMessage/monthTotal')({ monthTotalData, yearMonth })
 }
 
-exports.buildReply =async ({ mode, key, page = 1 }) => {
+exports.buildReply = async ({ mode, key, page = 1 }) => {
   const records = mode === 'date' ? await Ledger.queryByDate(key) : await Ledger.queryByMonth(key)
   return flexLedgerList({ query: { mode, key }, records, page })
 }

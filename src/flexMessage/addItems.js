@@ -97,18 +97,35 @@ module.exports = accountItems => {
       },
       footer: {
         type: 'box',
-        layout: 'horizontal',
-        spacing: 'md',
+        layout: 'vertical',
+        spacing: 'sm',
         contents: [
           {
-            type: 'button',
-            style: 'primary',
-            height: 'sm',
-            action: {
-              type: 'postback',
-              label: '當月統計',
-              data: JSON.stringify(['monthTotal', dayjs(accountItem.date).format('YYYY.MM')]),
-            },
+            type: 'box',
+            layout: 'horizontal',
+            spacing: 'sm',
+            contents: [
+              {
+                type: 'button',
+                style: 'primary',
+                height: 'sm',
+                action: {
+                  type: 'postback',
+                  label: '當月統計',
+                  data: JSON.stringify(['monthTotal', dayjs(accountItem.date).format('YYYY.MM')]),
+                },
+              },
+              {
+                type: 'button',
+                style: 'secondary',
+                height: 'sm',
+                action: {
+                  type: 'postback',
+                  label: '查詢',
+                  data: JSON.stringify(['query', { mode: 'month', key: dayjs(accountItem.date).format('YYYY.MM'), page: 1 }]),
+                },
+              },
+            ],
           },
           {
             type: 'button',

@@ -80,12 +80,12 @@ const writeLog = async (action, userName, id, before, after) => {
 }
 
 /**
- * 修改單一欄位，field 是帳本欄位（date/title/money/ps/type），回傳 { before, after }
+ * 修改一或多個欄位，changes 是 { date/title/money/ps/type: 新值 }，回傳 { before, after }
  */
-exports.update = async (id, field, value, userName) => {
+exports.update = async (id, changes, userName) => {
   const before = await exports.findById(id)
   if (!before) throw new Error('找不到這筆資料，可能已被刪除')
-  const after = { ...before, [field]: value, 最後修改時間: timestamp() }
+  const after = { ...before, ...changes, 最後修改時間: timestamp() }
   await Sheets.updateRow(ledgerName(), before.rowNumber, toRow(after))
   await writeLog('修改', userName, id, before, after)
   return { before, after }
