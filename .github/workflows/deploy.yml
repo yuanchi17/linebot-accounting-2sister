@@ -1,13 +1,13 @@
-name: Cloud Functions Deploy - Production
+name: Cloud Functions Deploy
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, develop ]
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
 
     permissions:
@@ -24,24 +24,32 @@ jobs:
     # https://github.com/google-github-actions/auth#setting-up-workload-identity-federation
     - name: 設定 Google Cloud SDK
       uses: google-github-actions/setup-gcloud@v2
+    - name: 設定部署目標（main = Production，develop = Development）
+      shell: bash
+      run: |
+        if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+          echo "FUNCTION_NAME=linebot-accounting-2sister" >> "$GITHUB_ENV"
+        else
+          echo "FUNCTION_NAME=linebot-accounting-2sister-dev" >> "$GITHUB_ENV"
+        fi
     - name: 建立 GCF 環境變數檔案
       shell: bash
       run: |
-        [[ -z "$ENV_PROD" ]] || echo "$ENV_PROD" > .env.yaml
+        [[ -z "$ENV_VARS" ]] || echo "$ENV_VARS" > .env.yaml
         echo "GITHUB_SHA: ${GITHUB_SHA}" >> .env.yaml
       env:
-        ENV_PROD: ${{ secrets.ENV_PROD }}
+        ENV_VARS: ${{ github.ref == 'refs/heads/main' && secrets.ENV_PROD || secrets.ENV_DEV }}
     # https://cloud.google.com/functions/docs/deploy
     # 請在這個網頁查看自動佈署的參數說明
-    - name: 部署到 Google Cloud Functions - Production
+    - name: 部署到 Google Cloud Functions
       run: >-
-        gcloud functions deploy "linebot-accounting-2sister"
+        gcloud functions deploy "$FUNCTION_NAME"
         --allow-unauthenticated
         --entry-point=main
         --env-vars-file=.env.yaml
         --gen2
         --max-instances=1
-        --memory=128Mi
+        --memory=256Mi
         --no-user-output-enabled
         --region=us-central1
         --runtime=nodejs24
