@@ -111,13 +111,14 @@ module.exports = accountItems => {
                 height: 'sm',
                 action: {
                   type: 'postback',
-                  label: '當月統計',
+                  label: `${dayjs(accountItem.date).month() + 1}月統計`,
                   data: JSON.stringify(['monthTotal', dayjs(accountItem.date).format('YYYY.MM')]),
                 },
               },
               {
                 type: 'button',
-                style: 'secondary',
+                style: 'primary',
+                color: '#ffdd00',
                 height: 'sm',
                 action: {
                   type: 'postback',

@@ -21,7 +21,7 @@ module.exports = ({ monthTotalData, yearMonth }) => {
   ]
 
   return {
-    altText: `當月統計 - ${yearMonth}`,
+    altText: `${_.parseInt(_.split(yearMonth, '.')[1])}月統計 - ${yearMonth}`,
     type: 'flex',
     contents: {
       type: 'bubble',
@@ -36,7 +36,7 @@ module.exports = ({ monthTotalData, yearMonth }) => {
             contents: [
               {
                 type: 'text',
-                text: `當月統計 - ${yearMonth}`,
+                text: `${_.parseInt(_.split(yearMonth, '.')[1])}月統計 - ${yearMonth}`,
                 size: 'sm',
               },
             ],

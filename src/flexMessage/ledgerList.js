@@ -35,7 +35,7 @@ const recordBox = record => {
               data: JSON.stringify(['noop']),
               inputOption: 'openKeyboard',
               // 把這筆的現有內容帶入，使用者直接改要改的欄位再送出
-              fillInText: `修改 ${record.id}\n標題 ${record.title}\n金額 ${record.money}\n備註 ${record.ps}\n日期 ${record.date.replace(/\./g, '/')}`,
+              fillInText: `修改編號 ${record.id}\n標題 ${record.title}\n金額 ${record.money}\n備註 ${record.ps}\n日期 ${record.date.replace(/\./g, '/')}`,
             },
           },
           {
@@ -71,21 +71,27 @@ module.exports = ({ query, records, page }) => {
     height: 'sm',
     action: { type: 'postback', label, data: JSON.stringify(['query', { ...query, page: targetPage }]) },
   })
+  const row = buttons => (buttons.length ? { type: 'box', layout: 'horizontal', spacing: 'sm', contents: buttons } : null)
+  // 第一排：統計（只有月份查詢有）在左、怎麼查詢在右；第二排：翻頁
   const footerButtons = _.compact([
-    {
-      type: 'button',
-      style: 'secondary',
-      height: 'sm',
-      action: { type: 'postback', label: '怎麼查詢', data: JSON.stringify(['howToQuery']) },
-    },
-    query.mode === 'month' ? {
-      type: 'button',
-      style: 'primary',
-      height: 'sm',
-      action: { type: 'postback', label: '看統計', data: JSON.stringify(['monthTotal', query.key]) },
-    } : null,
-    page > 1 ? pageButton('上一頁', page - 1) : null,
-    page < totalPages ? pageButton('下一頁', page + 1) : null,
+    row(_.compact([
+      query.mode === 'month' ? {
+        type: 'button',
+        style: 'primary',
+        height: 'sm',
+        action: { type: 'postback', label: `${_.parseInt(query.key.split('.')[1])}月統計`, data: JSON.stringify(['monthTotal', query.key]) },
+      } : null,
+      {
+        type: 'button',
+        style: 'secondary',
+        height: 'sm',
+        action: { type: 'postback', label: '怎麼查詢', data: JSON.stringify(['howToQuery']) },
+      },
+    ])),
+    row(_.compact([
+      page > 1 ? pageButton('上一頁', page - 1) : null,
+      page < totalPages ? pageButton('下一頁', page + 1) : null,
+    ])),
   ])
 
   return {
