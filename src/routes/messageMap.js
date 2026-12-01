@@ -24,7 +24,7 @@ module.exports = async ({ event, req }) => {
 
   const userId = event.source.userId
 
-  if (/^(查詢|統計)/.test(text) || /^修改(\s|$)/.test(text)) {
+  if (/^(查詢|統計)/.test(text) || /^修改/.test(text)) {
     if (!Users.isAllowed(userId)) return await reply(event, flexText('你不在使用名單內'))
     try {
       if (/^統計/.test(text)) {

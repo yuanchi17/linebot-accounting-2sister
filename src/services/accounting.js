@@ -1,13 +1,12 @@
 const _ = require('lodash')
 const { client } = require('../utils/lineat')
 const { getNowDate, getDate } = require('../utils/helpers')
-const dayjs = require('dayjs')
 const Ledger = require('./ledger')
 const Users = require('./users')
 const flexAddItems = require('../flexMessage/addItems')
 const flexText = require('../flexMessage/text')
 
-exports.parseText = ({ textArr, textId }) => {
+exports.parseText = ({ textArr }) => {
   const obj = { }
   let accountDate = ''
   let type = ''
@@ -30,11 +29,9 @@ exports.parseText = ({ textArr, textId }) => {
     text = text.split(' ')
     const item = {
       date: accountDate || getNowDate(),
-      id: `${textId}${_.padStart(index, 2, 0)}`,
       money: _.parseInt(text[1]) || 0,
       ps: text.slice(2).join(' ') || '',
       title: text[0] || '',
-      textId,
     }
     if (!item.money) return
 
@@ -59,16 +56,21 @@ exports.main = async ({ event, req, text }) => {
   const userId = event.source.userId
   if (!Users.isAllowed(userId)) return await client.validateAndReplyMessage(event.replyToken, flexText('你不在使用名單內'))
 
-  const textId = dayjs().unix()
   const textArr = _.compact(text.split('\n'))
 
-  const { obj: itemsObj, accountDate } = exports.parseText({ textArr, textId })
+  const { obj: itemsObj, accountDate } = exports.parseText({ textArr })
   if (!itemsObj) return
 
   await exports.removeSameDatas(itemsObj, accountDate || getNowDate())
 
+  const allItems = _.flatten(_.values(itemsObj))
+  if (!allItems.length) return await client.validateAndReplyMessage(event.replyToken, flexText('這些項目可能已經記錄過，或是格式輸入錯誤(被你氣鼠XD)'))
+
+  // 編號：年份 + 流水號，例如 20260001
+  const ids = await Ledger.nextIds(allItems.length)
+  _.each(allItems, (item, index) => { item.id = ids[index] })
+
   const items = _.flatMap(itemsObj, (items, type) => _.map(items, item => ({ ..._.pick(item, ['id', 'date', 'title', 'money', 'ps']), type })))
-  if (!items.length) return await client.validateAndReplyMessage(event.replyToken, flexText('這些項目可能已經記錄過，或是格式輸入錯誤(被你氣鼠XD)'))
 
   await Ledger.add(items, Users.getName(userId))
 

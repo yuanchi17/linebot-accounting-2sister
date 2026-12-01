@@ -4,11 +4,11 @@ const Ledger = require('./ledger')
 
 const USAGE = [
   '修改格式（可一次改多個欄位）：',
-  '修改 ID',
+  '修改編號 20260001',
   '金額 150',
   '備註 便當',
   '',
-  '也可以只改一項：修改 ID 金額 150',
+  '也可以只改一項：修改編號 20260001 金額 150',
   '欄位：日期、標題、金額、備註、類型',
   '（請從「查詢」清單的「修改」按鈕帶入）',
 ].join('\n')
@@ -16,11 +16,11 @@ const USAGE = [
 const formatValue = (field, value) => (field === 'money' ? `$${value}` : value || '（空）')
 
 /**
- * 解析「修改 ID」加上每行一個「欄位 新值」，格式不對會丟出錯誤
+ * 解析「修改編號 XXXX」加上每行一個「欄位 新值」，格式不對會丟出錯誤
  * 回傳 { id, changes: [{ fieldName, field, value }] }
  */
 exports.parse = text => {
-  const m = _.trim(text).match(/^修改\s+(\d+)([\s\S]*)$/)
+  const m = _.trim(text).match(/^修改(?:編號)?\s*(\d+)([\s\S]*)$/)
   if (!m) throw new Error(USAGE)
   const lines = _.compact(_.map(_.split(m[2], '\n'), _.trim))
   if (!lines.length) throw new Error(USAGE)

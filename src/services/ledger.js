@@ -51,6 +51,18 @@ exports.queryByMonth = async yearMonth => sortNewestFirst(_.filter(await exports
 exports.findById = async id => _.find(await exports.getAll(), ['id', _.toString(id)])
 
 /**
+ * 依既有編號算出今年接下來 count 個編號：年份 + 4 位流水號（20260001），超過 9999 筆會自然變長
+ * 舊資料的長編號（例如 12 位的時間戳記）不是這個格式，不列入計算
+ */
+exports.pickNextIds = (existingIds, year, count) => {
+  const pattern = new RegExp(`^${year}(\\d{4,5})$`)
+  const last = _.max(_.compact(_.map(existingIds, id => _.parseInt(_.get(_.toString(id).match(pattern), 1))))) || 0
+  return _.times(count, i => `${year}${_.padStart(last + i + 1, 4, 0)}`)
+}
+
+exports.nextIds = async count => exports.pickNextIds(_.map(await exports.getAll(), 'id'), now().year(), count)
+
+/**
  * 新增多筆，items: [{ id, date, type, title, money, ps }]
  */
 exports.add = async (items, userName) => {
