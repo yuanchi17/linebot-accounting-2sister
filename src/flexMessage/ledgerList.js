@@ -2,6 +2,9 @@ const _ = require('lodash')
 
 const PAGE_SIZE = 10
 
+// undefined、null 一律顯示空字串，避免出現「undefined」
+const text = value => _.toString(value)
+
 const recordBox = record => {
   const isIncome = record.type === '收入'
   return {
@@ -13,7 +16,7 @@ const recordBox = record => {
         type: 'box',
         layout: 'horizontal',
         contents: [
-          { type: 'text', text: `${record.date.slice(5).replace('.', '/')} ${record.title}`, size: 'sm', wrap: true, flex: 5 },
+          { type: 'text', text: `${text(record.date).slice(5).replace('.', '/')} ${text(record.title)}`, size: 'sm', wrap: true, flex: 5 },
           { type: 'text', text: `${isIncome ? '+' : '-'}$${record.money}`, size: 'sm', align: 'end', flex: 2, color: isIncome ? '#2E7D32' : '#C62828' },
         ],
       },
@@ -35,7 +38,7 @@ const recordBox = record => {
               data: JSON.stringify(['noop']),
               inputOption: 'openKeyboard',
               // 把這筆的現有內容帶入，使用者直接改要改的欄位再送出
-              fillInText: `修改編號 ${record.id}\n標題 ${record.title}\n金額 ${record.money}\n備註 ${record.ps}\n日期 ${record.date.replace(/\./g, '/')}`,
+              fillInText: `修改編號 ${text(record.id)}\n標題 ${text(record.title)}\n金額 ${text(record.money)}\n備註 ${text(record.ps)}\n日期 ${text(record.date).replace(/\./g, '/')}`,
             },
           },
           {

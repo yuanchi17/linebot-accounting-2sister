@@ -16,7 +16,10 @@ const ledgerName = () => getenv('SHEET_LEDGER', '帳本')
 const logName = () => getenv('SHEET_LOG', '異動紀錄')
 const timestamp = () => now().format('YYYY/MM/DD HH:mm:ss')
 
-const toRow = record => _.map(LEDGER_HEADERS, key => _.get(record, key, ''))
+// undefined、null 一律當作空字串
+const orEmpty = value => value ?? ''
+
+const toRow = record => _.map(LEDGER_HEADERS, key => orEmpty(_.get(record, key)))
 
 // 以標題名稱對欄位，之後在中間插欄也不會錯位
 const toRecords = values => {
@@ -24,14 +27,19 @@ const toRecords = values => {
   return _.compact(_.map(rows, (row, index) => {
     const record = _.zipObject(headers, row)
     if (!record.id) return null
+    // Sheets API 會省略列尾的空白儲存格（例如沒有備註），讀出來是 undefined
+    const fields = _.fromPairs(_.map(LEDGER_HEADERS, key => [key, orEmpty(record[key])]))
     return {
       ...record,
+      ...fields,
       id: _.toString(record.id),
       money: _.parseInt(_.replace(record.money, /[,$\s]/g, '')) || 0,
       rowNumber: index + 2, // 第 1 列是標題
     }
   }))
 }
+
+exports.toRecords = toRecords
 
 exports.getAll = async () => toRecords(await Sheets.getValues(ledgerName()))
 

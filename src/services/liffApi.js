@@ -17,7 +17,8 @@ const defaultDeps = () => ({
   ledger: require('./ledger'),
 })
 
-const toPublic = record => _.pick(record, ['id', 'date', 'type', 'title', 'money', 'ps'])
+// 傳給前端的欄位，undefined、null 一律當作空字串
+const toPublic = record => _.mapValues(_.pick(record, ['id', 'date', 'type', 'title', 'money', 'ps']), value => value ?? '')
 
 const authenticate = async (token, deps) => {
   if (!token) throw new HttpError(401, '請重新開啟頁面')
@@ -49,7 +50,7 @@ const parseChanges = (body, deps) => {
   const changes = {}
   _.each(EDITABLE_FIELDS, field => {
     if (!_.has(body, field)) return
-    let value = _.toString(body[field])
+    let value = _.toString(body[field]) // null、undefined 會變成空字串
     if (field === 'date') value = _.replace(value, /-/g, '/') // <input type="date"> 是 2026-11-30
     try {
       changes[field] = deps.ledger.normalizeValue(field, value, parseDateInput)

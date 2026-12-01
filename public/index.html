@@ -177,7 +177,9 @@
     const [y, m] = key.split('.').map(Number)
     return monthKey(new Date(y, m - 1 + delta, 1))
   }
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  // undefined、null 一律顯示空字串
+  const str = v => (v === undefined || v === null ? '' : String(v))
+  const esc = s => str(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
   // ---------- 網址參數（LIFF 有時把參數包在 liff.state） ----------
   const readParams = () => {
@@ -299,10 +301,10 @@
     if (!r) return
     state.editing = r
     setType(r.type)
-    $('fDate').value = r.date.replace(/\./g, '-')
-    $('fTitle').value = r.title
-    $('fMoney').value = r.money
-    $('fPs').value = r.ps
+    $('fDate').value = str(r.date).replace(/\./g, '-')
+    $('fTitle').value = str(r.title)
+    $('fMoney').value = str(r.money)
+    $('fPs').value = str(r.ps)
     $('formErr').textContent = ''
     resetDelete()
     $('overlay').classList.add('open')

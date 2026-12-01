@@ -13,7 +13,7 @@ const USAGE = [
   '（請從「查詢」清單的「修改」按鈕帶入）',
 ].join('\n')
 
-const formatValue = (field, value) => (field === 'money' ? `$${value}` : value || '（空）')
+const formatValue = (field, value) => (field === 'money' ? `$${value ?? ''}` : value || '（空）')
 
 /**
  * 解析「修改編號 XXXX」加上每行一個「欄位 新值」，格式不對會丟出錯誤
