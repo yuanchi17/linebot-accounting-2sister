@@ -102,7 +102,17 @@
   .banner { background: #fdecea; color: #b71c1c; border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
   @media (prefers-color-scheme: dark) { .banner { background: #4a1f1f; color: #ffb4a9; } }
   .banner button { margin-left: 8px; text-decoration: underline; background: none; border: 0; cursor: pointer; }
-  .loading { text-align: center; color: var(--muted); padding: 40px 0; }
+  /* 呼叫 API 時的全螢幕載入畫面，同時擋住畫面避免重複點擊 */
+  .busy {
+    position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+    background: var(--overlay);
+  }
+  .busy.show { display: flex; }
+  .spinner {
+    width: 48px; height: 48px; border-radius: 50%; border: 5px solid rgba(255, 255, 255, .35);
+    border-top-color: var(--accent); animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   /* 修改的表單 */
   .overlay { position: fixed; inset: 0; background: var(--overlay); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
@@ -149,8 +159,10 @@
     </div>
   </header>
   <div id="banner"></div>
-  <main id="content"><div class="loading">載入中…</div></main>
+  <main id="content"></main>
 </div>
+
+<div class="busy" id="busy" role="status" aria-label="載入中"><div class="spinner"></div></div>
 
 <div class="overlay" id="monthOverlay">
   <div class="sheet">
@@ -223,19 +235,31 @@
   }
 
   // ---------- API ----------
+  // 載入畫面：同時有多個請求時，全部完成才關閉
+  let pending = 0
+  const setBusy = on => {
+    pending = Math.max(0, pending + (on ? 1 : -1))
+    $('busy').classList.toggle('show', pending > 0)
+  }
+
   const api = async (method, path, body) => {
-    const res = await fetch(BASE + path, {
-      method,
-      headers: { Authorization: 'Bearer ' + state.idToken, 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    })
-    const data = await res.json().catch(() => ({}))
-    if (res.status === 401) {
-      showBanner(data.error || '登入已過期', true)
-      throw new Error('auth')
+    setBusy(true)
+    try {
+      const res = await fetch(BASE + path, {
+        method,
+        headers: { Authorization: 'Bearer ' + state.idToken, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 401) {
+        showBanner(data.error || '登入已過期', true)
+        throw new Error('auth')
+      }
+      if (!res.ok) throw new Error(data.error || '發生錯誤，請稍後再試')
+      return data
+    } finally {
+      setBusy(false)
     }
-    if (!res.ok) throw new Error(data.error || '發生錯誤，請稍後再試')
-    return data
   }
 
   const showBanner = (msg, relogin) => {
@@ -253,7 +277,10 @@
     for (const t of ['list', 'stats']) $('tab-' + t).setAttribute('aria-selected', String(state.tab === t))
 
     const d = state.data
-    if (!d) return ($('content').innerHTML = '<div class="loading">載入中…</div>')
+    if (!d) {
+      $('content').innerHTML = ''
+      return
+    }
 
     // 點「收入」「支出」，下方只顯示該類；再點一次或點「結餘」回到全部
     const pressed = k => String(state.kind === k)
@@ -443,14 +470,17 @@
     render()
 
     if (!LIFF_ID || typeof liff === 'undefined') return showBanner('尚未設定 LIFF，請從 LINE 開啟')
+    setBusy(true) // LIFF 初始化也要等一下
     try {
       await liff.init({ liffId: LIFF_ID })
-      if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href })
+      if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href }) // 會跳轉頁面，載入畫面維持顯示
       state.idToken = liff.getIDToken()
-      if (!state.idToken) return showBanner('取不到登入資料，請確認 LIFF 已開啟 openid 權限', true)
     } catch (err) {
+      setBusy(false)
       return showBanner('LIFF 啟動失敗：' + err.message)
     }
+    setBusy(false)
+    if (!state.idToken) return showBanner('取不到登入資料，請確認 LIFF 已開啟 openid 權限', true)
     load()
   }
   start()
