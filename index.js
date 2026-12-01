@@ -28,6 +28,9 @@ const handleEvent = async ctx => {
 
 functions.http('main', async (req, res) => {
   try {
+    // LIFF 網頁與 API；其餘是 LINE webhook
+    if (await require('./src/routes/liff')(req, res)) return
+
     const ctx = { req }
 
     // 處理 events

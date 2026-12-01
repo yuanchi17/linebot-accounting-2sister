@@ -1,5 +1,6 @@
 const _ = require('lodash')
 const dayjs = require('dayjs')
+const { liffUrl } = require('../utils/liff')
 
 module.exports = accountItems => {
   const spendItems = accountItems['支出'] || []
@@ -8,6 +9,10 @@ module.exports = accountItems => {
     date: spendItems[0]?.date || incomeItems[0]?.date,
     id: spendItems[0]?.id || incomeItems[0]?.id,
   }
+  // 有設定 LIFF 就開頁面，否則用舊的 postback 流程
+  const month = dayjs(accountItem.date).format('YYYY.MM')
+  const statsUrl = liffUrl({ tab: 'stats', month })
+  const listUrl = liffUrl({ tab: 'list', month })
 
   return {
     altText: `記帳 - ${accountItem.date}`,
@@ -109,22 +114,26 @@ module.exports = accountItems => {
                 type: 'button',
                 style: 'primary',
                 height: 'sm',
-                action: {
-                  type: 'postback',
-                  label: `${dayjs(accountItem.date).month() + 1}月統計`,
-                  data: JSON.stringify(['monthTotal', dayjs(accountItem.date).format('YYYY.MM')]),
-                },
+                action: statsUrl
+                  ? { type: 'uri', label: `${dayjs(accountItem.date).month() + 1}月統計`, uri: statsUrl }
+                  : {
+                    type: 'postback',
+                    label: `${dayjs(accountItem.date).month() + 1}月統計`,
+                    data: JSON.stringify(['monthTotal', dayjs(accountItem.date).format('YYYY.MM')]),
+                  },
               },
               {
                 type: 'button',
                 style: 'primary',
                 color: '#ffdd00',
                 height: 'sm',
-                action: {
-                  type: 'postback',
-                  label: '查詢',
-                  data: JSON.stringify(['query', { mode: 'month', key: dayjs(accountItem.date).format('YYYY.MM'), page: 1 }]),
-                },
+                action: listUrl
+                  ? { type: 'uri', label: '查詢', uri: listUrl }
+                  : {
+                    type: 'postback',
+                    label: '查詢',
+                    data: JSON.stringify(['query', { mode: 'month', key: dayjs(accountItem.date).format('YYYY.MM'), page: 1 }]),
+                  },
               },
             ],
           },
