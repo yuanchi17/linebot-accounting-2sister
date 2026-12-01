@@ -42,9 +42,14 @@
   header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0 8px; }
   .months { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .months .label { font-size: 22px; font-weight: 700; }
-  /* 點日期標題直接開啟原生的日期選擇器：透明的 input 蓋在標題上，點擊的就是真正的 input */
-  .pick { position: relative; flex: 1; text-align: center; padding: 8px 0; border-radius: 12px; cursor: pointer; }
-  .pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+  /* 點年月標題開啟年月選單，按「確定」才會查詢 */
+  .pick { flex: 1; text-align: center; padding: 8px 0; border-radius: 12px; border: 0; background: none; color: inherit; font-family: inherit; cursor: pointer; }
+  #monthOk { grid-column: auto; } /* 年月面板的「取消」「確定」並排 */
+  .selects { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .selects select {
+    width: 100%; padding: 12px; font: inherit; font-size: 17px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--bg); color: var(--text);
+  }
   .nav {
     width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--line);
     background: var(--card); font-size: 22px; cursor: pointer;
@@ -135,10 +140,7 @@
   <header>
     <div class="months">
       <button class="nav" id="prev" aria-label="上個月">◀</button>
-      <label class="label pick" for="jump">
-        <span id="monthLabel"></span>
-        <input type="month" id="jump" aria-label="選擇年月">
-      </label>
+      <button class="label pick" id="pickMonth" aria-label="選擇年月"><span id="monthLabel"></span></button>
       <button class="nav" id="next" aria-label="下個月">▶</button>
     </div>
     <div class="tabs" role="tablist">
@@ -148,6 +150,20 @@
   </header>
   <div id="banner"></div>
   <main id="content"><div class="loading">載入中…</div></main>
+</div>
+
+<div class="overlay" id="monthOverlay">
+  <div class="sheet">
+    <h3>選擇年月</h3>
+    <div class="selects">
+      <select id="selYear" aria-label="年"></select>
+      <select id="selMonth" aria-label="月"></select>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="monthCancel">取消</button>
+      <button type="button" class="btn primary" id="monthOk">確定</button>
+    </div>
+  </div>
 </div>
 
 <div class="overlay" id="overlay">
@@ -255,9 +271,6 @@
         render()
       }
     })
-    // 年月選擇器：開啟時停在目前顯示的月份，不能選未來的月份
-    $('jump').value = state.month.replace('.', '-')
-    $('jump').max = currentMonth().replace('.', '-')
   }
 
   const renderList = d => {
@@ -391,10 +404,32 @@
   $('prev').onclick = () => { state.month = shiftMonth(state.month, -1); load() }
   $('next').onclick = () => { if (state.month < currentMonth()) { state.month = shiftMonth(state.month, 1); load() } }
 
-  // 選年月：直接切到那個月
-  $('jump').onchange = () => {
-    const month = $('jump').value.replace('-', '.') // YYYY-MM，取消選擇時是空的
-    if (!/^\d{4}\.\d{2}$/.test(month) || month === state.month || month > currentMonth()) return
+  // 選年月：選好之後按「確定」才查詢，不能選未來的月份
+  const [nowYear, nowMonth] = currentMonth().split('.').map(Number)
+  const fillMonths = () => {
+    const maxMonth = Number($('selYear').value) === nowYear ? nowMonth : 12
+    const selected = Math.min(Number($('selMonth').value) || 1, maxMonth)
+    $('selMonth').innerHTML = Array.from({ length: maxMonth }, (_, i) => `<option value="${i + 1}">${i + 1}月</option>`).join('')
+    $('selMonth').value = selected
+  }
+  $('pickMonth').onclick = () => {
+    const [y, m] = state.month.split('.').map(Number)
+    const firstYear = Math.min(nowYear - 5, y)
+    $('selYear').innerHTML = Array.from({ length: nowYear - firstYear + 1 }, (_, i) => `<option value="${nowYear - i}">${nowYear - i}年</option>`).join('')
+    $('selYear').value = y
+    $('selMonth').value = m
+    fillMonths()
+    $('selMonth').value = m
+    $('monthOverlay').classList.add('open')
+  }
+  $('selYear').onchange = fillMonths
+  const closeMonthPicker = () => $('monthOverlay').classList.remove('open')
+  $('monthCancel').onclick = closeMonthPicker
+  $('monthOverlay').onclick = e => { if (e.target === $('monthOverlay')) closeMonthPicker() }
+  $('monthOk').onclick = () => {
+    const month = `${$('selYear').value}.${String($('selMonth').value).padStart(2, '0')}`
+    closeMonthPicker()
+    if (month === state.month || month > currentMonth()) return
     state.month = month
     load()
   }
