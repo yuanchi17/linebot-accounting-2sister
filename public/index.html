@@ -69,7 +69,7 @@
   .income { color: var(--income); }
   .spend { color: var(--spend); }
 
-  .day { scroll-margin-top: 150px; margin: 18px 0 6px; font-size: 15px; color: var(--muted); font-weight: 600; }
+  .day { margin: 18px 0 6px; font-size: 15px; color: var(--muted); font-weight: 600; }
   .row {
     display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
     background: var(--card); border: 1px solid var(--line); border-radius: 12px;
@@ -137,7 +137,7 @@
       <button class="nav" id="prev" aria-label="上個月">◀</button>
       <label class="label pick" for="jump">
         <span id="monthLabel"></span>
-        <input type="date" id="jump" aria-label="選擇日期">
+        <input type="month" id="jump" aria-label="選擇年月">
       </label>
       <button class="nav" id="next" aria-label="下個月">▶</button>
     </div>
@@ -184,8 +184,8 @@
   const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 
   const $ = id => document.getElementById(id)
-  // kind：下方顯示全部（all）、只看收入或只看支出；jumpTo：選了日期後要捲到的那一天（YYYY.MM.DD）
-  const state = { tab: 'list', month: '', data: null, editing: null, idToken: '', kind: 'all', jumpTo: '' }
+  // kind：下方顯示全部（all）、只看收入或只看支出
+  const state = { tab: 'list', month: '', data: null, editing: null, idToken: '', kind: 'all' }
 
   const money = n => '$' + Number(n).toLocaleString('en-US')
   const monthKey = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -255,24 +255,9 @@
         render()
       }
     })
-    syncJump()
-    scrollToJumpDate()
-  }
-
-  // 日期選擇器：開啟時停在已選的日期，沒選過就停在這個月 1 號
-  const syncJump = () => {
-    const inMonth = state.jumpTo && state.jumpTo.startsWith(state.month + '.')
-    $('jump').value = (inMonth ? state.jumpTo : state.month + '.01').replaceAll('.', '-')
-    $('jump').max = new Date().toLocaleDateString('sv-SE') // 今天，格式 YYYY-MM-DD
-  }
-
-  // 選了日期後，明細捲到那一天；那天沒有記帳就捲到它之前最近的一天（明細由新到舊排列）
-  const scrollToJumpDate = () => {
-    if (!state.jumpTo || state.tab !== 'list') return
-    const days = [...document.querySelectorAll('.day')]
-    const target = days.find(el => el.dataset.date <= state.jumpTo)
-    state.jumpTo = ''
-    if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    // 年月選擇器：開啟時停在目前顯示的月份，不能選未來的月份
+    $('jump').value = state.month.replace('.', '-')
+    $('jump').max = currentMonth().replace('.', '-')
   }
 
   const renderList = d => {
@@ -284,7 +269,7 @@
       if (r.date !== lastDate) {
         lastDate = r.date
         const [y, m, day] = r.date.split('.').map(Number)
-        html += `<div class="day" data-date="${esc(r.date)}">${m}/${day}（${WEEK[new Date(y, m - 1, day).getDay()]}）</div>`
+        html += `<div class="day">${m}/${day}（${WEEK[new Date(y, m - 1, day).getDay()]}）</div>`
       }
       const income = r.type === '收入'
       html += `<button class="row" data-id="${esc(r.id)}">
@@ -403,16 +388,13 @@
   document.querySelectorAll('#typeSeg button').forEach(b => { b.onclick = () => setType(b.dataset.type) })
 
   // ---------- 切換月份、分頁 ----------
-  $('prev').onclick = () => { state.month = shiftMonth(state.month, -1); state.jumpTo = ''; load() }
-  $('next').onclick = () => { if (state.month < currentMonth()) { state.month = shiftMonth(state.month, 1); state.jumpTo = ''; load() } }
+  $('prev').onclick = () => { state.month = shiftMonth(state.month, -1); load() }
+  $('next').onclick = () => { if (state.month < currentMonth()) { state.month = shiftMonth(state.month, 1); load() } }
 
-  // 選日期：切到那一天所在的月份，明細再捲到那一天
+  // 選年月：直接切到那個月
   $('jump').onchange = () => {
-    const value = $('jump').value // YYYY-MM-DD，可能是空的
-    if (!value) return
-    const month = value.slice(0, 7).replace('-', '.')
-    state.jumpTo = value.replaceAll('-', '.')
-    if (month === state.month) return render()
+    const month = $('jump').value.replace('-', '.') // YYYY-MM，取消選擇時是空的
+    if (!/^\d{4}\.\d{2}$/.test(month) || month === state.month || month > currentMonth()) return
     state.month = month
     load()
   }
