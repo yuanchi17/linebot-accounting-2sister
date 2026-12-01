@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>二姐記帳</title>
+<style>
+  :root {
+    --bg: #f6f5f1;
+    --card: #ffffff;
+    --text: #222222;
+    --muted: #777777;
+    --line: #e6e3da;
+    --accent: #ffdd00;
+    --accent-text: #222222;
+    --income: #2e7d32;
+    --spend: #c62828;
+    --danger: #c62828;
+    --overlay: rgba(0, 0, 0, .45);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17171a;
+      --card: #232327;
+      --text: #f1f1f1;
+      --muted: #a0a0a8;
+      --line: #35353b;
+      --income: #7bd17f;
+      --spend: #ff8a80;
+      --danger: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 17px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px 48px; }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0 8px; }
+  .months { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .months .label { font-size: 22px; font-weight: 700; }
+  /* 點年月標題開啟年月選單，按「確定」才會查詢 */
+  .pick { flex: 1; text-align: center; padding: 8px 0; border-radius: 12px; border: 0; background: none; color: inherit; font-family: inherit; cursor: pointer; }
+  #monthOk { grid-column: auto; } /* 年月面板的「取消」「確定」並排 */
+  .selects { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .selects select {
+    width: 100%; padding: 12px; font: inherit; font-size: 17px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--bg); color: var(--text);
+  }
+  .nav {
+    width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); font-size: 22px; cursor: pointer;
+  }
+  .nav:disabled { opacity: .35; cursor: default; }
+  .tabs { display: flex; gap: 8px; margin-top: 10px; }
+  .tab {
+    flex: 1; padding: 11px 0; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); font-weight: 600; cursor: pointer;
+  }
+  .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .summary button {
+    background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 10px 6px;
+    text-align: center; cursor: pointer; min-width: 0;
+  }
+  .summary button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .summary small { display: block; color: var(--muted); font-size: 14px; }
+  .summary b { font-size: 18px; overflow-wrap: anywhere; }
+  .hint { color: var(--muted); font-size: 14px; margin: -4px 0 8px; }
+  .income { color: var(--income); }
+  .spend { color: var(--spend); }
+
+  .day { margin: 18px 0 6px; font-size: 15px; color: var(--muted); font-weight: 600; }
+  .row {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 8px; cursor: pointer; min-height: 56px;
+  }
+  .row .main { flex: 1; min-width: 0; }
+  .row .title { font-weight: 600; overflow-wrap: anywhere; }
+  .row .ps { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+  .row .money { font-weight: 700; white-space: nowrap; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 14px 0; }
+  .card h2 { margin: 0 0 12px; font-size: 18px; }
+  .chart { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .donut { width: 180px; height: 180px; flex: none; }
+  .donut text { fill: var(--text); text-anchor: middle; }
+  .legend { width: 100%; list-style: none; margin: 0; padding: 0; }
+  .legend li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .legend li:first-child { border-top: 0; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  .legend .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .legend .amt { white-space: nowrap; }
+  .legend .pct { width: 58px; text-align: right; color: var(--muted); white-space: nowrap; }
+
+  .empty { text-align: center; color: var(--muted); padding: 36px 0; }
+  .banner { background: #fdecea; color: #b71c1c; border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+  @media (prefers-color-scheme: dark) { .banner { background: #4a1f1f; color: #ffb4a9; } }
+  .banner button { margin-left: 8px; text-decoration: underline; background: none; border: 0; cursor: pointer; }
+  .loading { text-align: center; color: var(--muted); padding: 40px 0; }
+
+  /* 修改的表單 */
+  .overlay { position: fixed; inset: 0; background: var(--overlay); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+  .overlay.open { display: flex; }
+  .sheet {
+    width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; background: var(--card);
+    border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+  .sheet h3 { margin: 0 0 12px; font-size: 19px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+  .field { min-width: 0; }
+  .field input[type="text"], .field input[type="date"], .field input[type="number"] {
+    display: block; width: 100%; min-width: 0; max-width: 100%; padding: 12px; font: inherit; font-size: 16px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text);
+  }
+  /* iOS 的日期欄位有固有寬度，會把表單撐出畫面，要取消原生外觀並限制寬度 */
+  .field input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 50px; text-align: left; }
+  .field input[type="date"]::-webkit-date-and-time-value { text-align: left; min-width: 0; }
+  .sheet { overflow-x: hidden; }
+  .seg { display: flex; gap: 8px; }
+  .seg button { flex: 1; padding: 11px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-weight: 600; }
+  .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .btn { padding: 14px 0; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-weight: 700; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); grid-column: 1 / -1; }
+  .btn.danger { color: var(--danger); }
+  .btn.danger.confirm { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn:disabled { opacity: .5; }
+  .formerr { color: var(--danger); min-height: 22px; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="months">
+      <button class="nav" id="prev" aria-label="上個月">◀</button>
+      <button class="label pick" id="pickMonth" aria-label="選擇年月"><span id="monthLabel"></span></button>
+      <button class="nav" id="next" aria-label="下個月">▶</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-list" data-tab="list">明細</button>
+      <button class="tab" role="tab" id="tab-stats" data-tab="stats">統計</button>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <main id="content"><div class="loading">載入中…</div></main>
+</div>
+
+<div class="overlay" id="monthOverlay">
+  <div class="sheet">
+    <h3>選擇年月</h3>
+    <div class="selects">
+      <select id="selYear" aria-label="年"></select>
+      <select id="selMonth" aria-label="月"></select>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="monthCancel">取消</button>
+      <button type="button" class="btn primary" id="monthOk">確定</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <form class="sheet" id="form" autocomplete="off">
+    <h3>修改這一筆</h3>
+    <div class="field">
+      <div class="seg" id="typeSeg">
+        <button type="button" data-type="支出" aria-pressed="true">支出</button>
+        <button type="button" data-type="收入" aria-pressed="false">收入</button>
+      </div>
+    </div>
+    <div class="field"><label for="fDate">日期</label><input type="date" id="fDate" required></div>
+    <div class="field"><label for="fTitle">標題</label><input type="text" id="fTitle" required></div>
+    <div class="field"><label for="fMoney">金額</label><input type="number" id="fMoney" inputmode="numeric" min="1" step="1" required></div>
+    <div class="field"><label for="fPs">備註</label><input type="text" id="fPs"></div>
+    <div class="formerr" id="formErr"></div>
+    <div class="actions">
+      <button type="submit" class="btn primary" id="save">儲存</button>
+      <button type="button" class="btn danger" id="del">刪除</button>
+      <button type="button" class="btn" id="cancel">取消</button>
+    </div>
+  </form>
+</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+(() => {
+  'use strict'
+  const LIFF_ID = '__LIFF_ID__'
+  // 網頁在 .../liff，API 在 .../api，取出 /liff 前面的部分當作基底
+  const BASE = location.pathname.replace(/\/liff\/?$/, '')
+  const COLORS = ['#e6492d', '#f59f00', '#fcc419', '#74b816', '#12b886', '#15aabf', '#228be6', '#7950f2', '#e64980']
+  const OTHER_COLOR = '#9aa0a6'
+  const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+
+  const $ = id => document.getElementById(id)
+  // kind：下方顯示全部（all）、只看收入或只看支出
+  const state = { tab: 'list', month: '', data: null, editing: null, idToken: '', kind: 'all' }
+
+  const money = n => '$' + Number(n).toLocaleString('en-US')
+  const monthKey = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}`
+  const currentMonth = () => monthKey(new Date())
+  const shiftMonth = (key, delta) => {
+    const [y, m] = key.split('.').map(Number)
+    return monthKey(new Date(y, m - 1 + delta, 1))
+  }
+  // undefined、null 一律顯示空字串
+  const str = v => (v === undefined || v === null ? '' : String(v))
+  const esc = s => str(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+  // ---------- 網址參數（LIFF 有時把參數包在 liff.state） ----------
+  const readParams = () => {
+    const p = new URLSearchParams(location.search)
+    const st = p.get('liff.state')
+    if (st) new URLSearchParams(st.replace(/^[^?]*\?/, '')).forEach((v, k) => p.set(k, v))
+    return p
+  }
+
+  // ---------- API ----------
+  const api = async (method, path, body) => {
+    const res = await fetch(BASE + path, {
+      method,
+      headers: { Authorization: 'Bearer ' + state.idToken, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    const data = await res.json().catch(() => ({}))
+    if (res.status === 401) {
+      showBanner(data.error || '登入已過期', true)
+      throw new Error('auth')
+    }
+    if (!res.ok) throw new Error(data.error || '發生錯誤，請稍後再試')
+    return data
+  }
+
+  const showBanner = (msg, relogin) => {
+    $('banner').innerHTML = msg
+      ? `<div class="banner">${esc(msg)}${relogin ? '<button id="relogin">重新登入</button>' : ''}</div>`
+      : ''
+    const b = $('relogin')
+    if (b) b.onclick = () => { try { liff.logout() } catch (e) {} liff.login({ redirectUri: location.href }) }
+  }
+
+  // ---------- 畫面 ----------
+  const render = () => {
+    $('monthLabel').textContent = `${state.month.slice(0, 4)}年${Number(state.month.slice(5))}月`
+    $('next').disabled = state.month >= currentMonth()
+    for (const t of ['list', 'stats']) $('tab-' + t).setAttribute('aria-selected', String(state.tab === t))
+
+    const d = state.data
+    if (!d) return ($('content').innerHTML = '<div class="loading">載入中…</div>')
+
+    // 點「收入」「支出」，下方只顯示該類；再點一次或點「結餘」回到全部
+    const pressed = k => String(state.kind === k)
+    const summary = `<div class="summary">
+      <button data-kind="收入" aria-pressed="${pressed('收入')}"><small>收入</small><b class="income">${money(d.summary.income)}</b></button>
+      <button data-kind="支出" aria-pressed="${pressed('支出')}"><small>支出</small><b class="spend">${money(d.summary.spend)}</b></button>
+      <button data-kind="all" aria-pressed="false"><small>結餘</small><b>${money(d.summary.balance)}</b></button></div>
+      <div class="hint">${state.kind === 'all' ? '點「收入」或「支出」可只看那一類' : `目前只看${state.kind}，點「結餘」回到全部`}</div>`
+    const body = state.tab === 'list' ? renderList(d) : renderStats(d)
+    $('content').innerHTML = summary + body
+    document.querySelectorAll('.row').forEach(el => { el.onclick = () => openForm(el.dataset.id) })
+    document.querySelectorAll('.summary button').forEach(el => {
+      el.onclick = () => {
+        state.kind = el.dataset.kind !== 'all' && state.kind === el.dataset.kind ? 'all' : el.dataset.kind
+        render()
+      }
+    })
+  }
+
+  const renderList = d => {
+    const records = state.kind === 'all' ? d.records : d.records.filter(r => r.type === state.kind)
+    if (!records.length) return `<div class="empty">${state.kind === 'all' ? '這個月還沒有記帳' : `這個月沒有${state.kind}`}</div>`
+    let html = ''
+    let lastDate = ''
+    for (const r of records) {
+      if (r.date !== lastDate) {
+        lastDate = r.date
+        const [y, m, day] = r.date.split('.').map(Number)
+        html += `<div class="day">${m}/${day}（${WEEK[new Date(y, m - 1, day).getDay()]}）</div>`
+      }
+      const income = r.type === '收入'
+      html += `<button class="row" data-id="${esc(r.id)}">
+        <div class="main"><div class="title">${esc(r.title)}</div>${r.ps ? `<div class="ps">${esc(r.ps)}</div>` : ''}</div>
+        <div class="money ${income ? 'income' : 'spend'}">${income ? '+' : '-'}${money(r.money)}</div></button>`
+    }
+    return html
+  }
+
+  // 環形圖：用 SVG 圓弧，周長設成 100，每段的長度就是百分比
+  const donut = (items, total, label) => {
+    let offset = 25
+    const segs = items.map((it, i) => {
+      const pct = total ? it.money / total * 100 : 0
+      const seg = `<circle cx="21" cy="21" r="15.9155" fill="none" stroke="${it.color}" stroke-width="6"
+        stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${offset}"></circle>`
+      offset -= pct
+      return seg
+    }).join('')
+    return `<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="${esc(label)}">
+      <circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--line)" stroke-width="6"></circle>${segs}
+      <text x="21" y="20" font-size="3.4">${esc(label)}</text>
+      <text x="21" y="25" font-size="3.8" font-weight="700">${money(total)}</text></svg>`
+  }
+
+  const section = (title, cls, data) => {
+    if (!data.items.length) return `<div class="card"><h2 class="${cls}">${title}</h2><div class="empty">沒有資料</div></div>`
+    const items = data.items.map((it, i) => ({ ...it, color: it.title === '其他' ? OTHER_COLOR : COLORS[i % COLORS.length] }))
+    const legend = items.map(it => `<li><span class="dot" style="background:${it.color}"></span>
+      <span class="name">${esc(it.title)}</span><span class="amt">${money(it.money)}</span><span class="pct">${it.percent}%</span></li>`).join('')
+    return `<div class="card"><h2 class="${cls}">${title}</h2>
+      <div class="chart">${donut(items, data.total, title)}<ul class="legend">${legend}</ul></div></div>`
+  }
+
+  const renderStats = d => {
+    const spend = section('支出', 'spend', d.stats.spend)
+    const income = section('收入', 'income', d.stats.income)
+    if (state.kind === '支出') return spend
+    if (state.kind === '收入') return income
+    return spend + income
+  }
+
+  // ---------- 資料 ----------
+  const load = async () => {
+    state.data = null
+    showBanner('')
+    render()
+    try {
+      state.data = await api('GET', '/api/month?month=' + encodeURIComponent(state.month))
+      render()
+    } catch (err) {
+      if (err.message !== 'auth') {
+        $('content').innerHTML = ''
+        showBanner(err.message)
+      }
+    }
+  }
+
+  // ---------- 修改表單 ----------
+  const setType = t => document.querySelectorAll('#typeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.type === t)))
+  const getType = () => document.querySelector('#typeSeg button[aria-pressed="true"]').dataset.type
+  const resetDelete = () => { $('del').textContent = '刪除'; $('del').classList.remove('confirm') }
+
+  const openForm = id => {
+    const r = state.data.records.find(x => x.id === id)
+    if (!r) return
+    state.editing = r
+    setType(r.type)
+    $('fDate').value = str(r.date).replace(/\./g, '-')
+    $('fTitle').value = str(r.title)
+    $('fMoney').value = str(r.money)
+    $('fPs').value = str(r.ps)
+    $('formErr').textContent = ''
+    resetDelete()
+    $('overlay').classList.add('open')
+  }
+  const closeForm = () => { $('overlay').classList.remove('open'); state.editing = null }
+
+  const busy = on => { $('save').disabled = on; $('del').disabled = on }
+
+  $('form').onsubmit = async e => {
+    e.preventDefault()
+    busy(true)
+    $('formErr').textContent = ''
+    try {
+      await api('PATCH', '/api/records/' + state.editing.id, {
+        type: getType(), date: $('fDate').value, title: $('fTitle').value, money: $('fMoney').value, ps: $('fPs').value,
+      })
+      closeForm()
+      await load()
+    } catch (err) {
+      if (err.message !== 'auth') $('formErr').textContent = err.message
+    } finally { busy(false) }
+  }
+
+  $('del').onclick = async () => {
+    // 第一次按先變成確認，第二次才真的刪除
+    if (!$('del').classList.contains('confirm')) {
+      $('del').textContent = '確定刪除？再按一次'
+      $('del').classList.add('confirm')
+      return
+    }
+    busy(true)
+    try {
+      await api('DELETE', '/api/records/' + state.editing.id)
+      closeForm()
+      await load()
+    } catch (err) {
+      if (err.message !== 'auth') $('formErr').textContent = err.message
+      resetDelete()
+    } finally { busy(false) }
+  }
+
+  $('cancel').onclick = closeForm
+  $('overlay').onclick = e => { if (e.target === $('overlay')) closeForm() }
+  document.querySelectorAll('#typeSeg button').forEach(b => { b.onclick = () => setType(b.dataset.type) })
+
+  // ---------- 切換月份、分頁 ----------
+  $('prev').onclick = () => { state.month = shiftMonth(state.month, -1); load() }
+  $('next').onclick = () => { if (state.month < currentMonth()) { state.month = shiftMonth(state.month, 1); load() } }
+
+  // 選年月：選好之後按「確定」才查詢，不能選未來的月份
+  const [nowYear, nowMonth] = currentMonth().split('.').map(Number)
+  const fillMonths = () => {
+    const maxMonth = Number($('selYear').value) === nowYear ? nowMonth : 12
+    const selected = Math.min(Number($('selMonth').value) || 1, maxMonth)
+    $('selMonth').innerHTML = Array.from({ length: maxMonth }, (_, i) => `<option value="${i + 1}">${i + 1}月</option>`).join('')
+    $('selMonth').value = selected
+  }
+  $('pickMonth').onclick = () => {
+    const [y, m] = state.month.split('.').map(Number)
+    const firstYear = Math.min(nowYear - 5, y)
+    $('selYear').innerHTML = Array.from({ length: nowYear - firstYear + 1 }, (_, i) => `<option value="${nowYear - i}">${nowYear - i}年</option>`).join('')
+    $('selYear').value = y
+    $('selMonth').value = m
+    fillMonths()
+    $('selMonth').value = m
+    $('monthOverlay').classList.add('open')
+  }
+  $('selYear').onchange = fillMonths
+  const closeMonthPicker = () => $('monthOverlay').classList.remove('open')
+  $('monthCancel').onclick = closeMonthPicker
+  $('monthOverlay').onclick = e => { if (e.target === $('monthOverlay')) closeMonthPicker() }
+  $('monthOk').onclick = () => {
+    const month = `${$('selYear').value}.${String($('selMonth').value).padStart(2, '0')}`
+    closeMonthPicker()
+    if (month === state.month || month > currentMonth()) return
+    state.month = month
+    load()
+  }
+  document.querySelectorAll('.tab').forEach(t => { t.onclick = () => { state.tab = t.dataset.tab; render() } })
+
+  // ---------- 啟動 ----------
+  const start = async () => {
+    const p = readParams()
+    state.tab = p.get('tab') === 'stats' ? 'stats' : 'list'
+    state.month = /^\d{4}\.(0[1-9]|1[0-2])$/.test(p.get('month') || '') ? p.get('month') : currentMonth()
+    render()
+
+    if (!LIFF_ID || typeof liff === 'undefined') return showBanner('尚未設定 LIFF，請從 LINE 開啟')
+    try {
+      await liff.init({ liffId: LIFF_ID })
+      if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href })
+      state.idToken = liff.getIDToken()
+      if (!state.idToken) return showBanner('取不到登入資料，請確認 LIFF 已開啟 openid 權限', true)
+    } catch (err) {
+      return showBanner('LIFF 啟動失敗：' + err.message)
+    }
+    load()
+  }
+  start()
+})()
+</script>
+</body>
+</html>

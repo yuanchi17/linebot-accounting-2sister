@@ -1,6 +1,8 @@
 const _ = require('lodash')
 const axios = require('axios')
 const dayjs = require('dayjs')
+dayjs.extend(require('dayjs/plugin/utc'))
+dayjs.extend(require('dayjs/plugin/timezone'))
 const Papa = require('papaparse')
 const Qs = require('qs')
 
@@ -13,13 +15,46 @@ exports.getenv = (key, defaultval) => {
 
 exports.httpBuildQuery = (obj) => Qs.stringify(obj, { arrayFormat: 'brackets' })
 
-exports.getNowDate = () => dayjs().format('YYYY.MM.DD')
+const TIMEZONE = 'Asia/Taipei'
 
+// 一律以台灣時間為準，Cloud Functions 預設是 UTC，凌晨記帳會算成前一天
+exports.now = () => dayjs().tz(TIMEZONE)
+
+exports.getNowDate = () => exports.now().format('YYYY.MM.DD')
+
+/**
+ * 將 M/D 轉成 YYYY.MM.DD：今天以前（含今天）算今年，未來的日期算去年
+ */
 exports.getDate = (date) => {
-  const nowYear = dayjs().year()
-  const f2eDate = `${nowYear}/${date}` // 2024/11/8
-  if (dayjs().isAfter(f2eDate)) return dayjs(f2eDate).format('YYYY.MM.DD')
-  return dayjs(`${nowYear - 1}/${date}`).format('YYYY.MM.DD')
+  const now = exports.now()
+  const [month, day] = _.map(_.split(date, '/'), _.toInteger)
+  const thisYear = dayjs.tz(`${now.year()}-${_.padStart(month, 2, 0)}-${_.padStart(day, 2, 0)}`, TIMEZONE)
+  const year = thisYear.isAfter(now) ? now.year() - 1 : now.year()
+  return dayjs.tz(`${year}-${_.padStart(month, 2, 0)}-${_.padStart(day, 2, 0)}`, TIMEZONE).format('YYYY.MM.DD')
+}
+
+/**
+ * 解析使用者輸入的日期：M/D、YYYY/M/D、YYYY.M.D，不合法回傳 null
+ */
+exports.parseDateInput = text => {
+  text = _.trim(text)
+  let m = text.match(/^(\d{1,2})[/.](\d{1,2})$/)
+  if (m) {
+    const date = exports.getDate(`${m[1]}/${m[2]}`)
+    // 2/30 這類不存在的日期會被 dayjs 進位成下個月，月日對不上就視為不合法
+    return date.endsWith(`.${_.padStart(m[1], 2, 0)}.${_.padStart(m[2], 2, 0)}`) ? date : null
+  }
+  m = text.match(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/)
+  if (!m) return null
+  const date = `${m[1]}.${_.padStart(m[2], 2, 0)}.${_.padStart(m[3], 2, 0)}`
+  return exports.isValidDate(date) ? date : null
+}
+
+exports.isValidDate = date => {
+  const m = _.toString(date).match(/^(\d{4})\.(\d{2})\.(\d{2})$/)
+  if (!m) return false
+  const d = dayjs(`${m[1]}-${m[2]}-${m[3]}`)
+  return d.isValid() && d.format('YYYY.MM.DD') === date
 }
 
 exports.errToPlainObj = (() => {

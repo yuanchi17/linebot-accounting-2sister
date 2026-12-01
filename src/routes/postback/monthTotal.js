@@ -1,25 +1,13 @@
-const _ = require('lodash')
 const { client } = require('../../utils/lineat')
-const { getenv, getFormDataNoCache } = require('../../utils/helpers')
+const Users = require('../../services/users')
+const Ledger = require('../../services/ledger')
+const flexText = require('../../flexMessage/text')
 const flexMonthTotal = require('../../flexMessage/monthTotal')
 
-module.exports = async ({ event, req, args }) => {
+module.exports = async ({ event, args }) => {
+  if (!Users.isAllowed(event.source.userId)) return await client.validateAndReplyMessage(event.replyToken, flexText('你不在使用名單內'))
+
   const [yearMonth] = args
-  const coveredIds = []
-
-  const datas = await getFormDataNoCache(getenv('ACCOUNTING_CSV'))
-  const monthTotalData = _.chain(datas)
-    .filter(item => { return _.includes(item.date, yearMonth) })
-    .orderBy('id', 'desc')
-    .map(item => {
-      if (item?.coverId) coveredIds.push(item?.coverId)
-      if (_.includes(coveredIds, item?.coverId)) return null
-      return {
-        ...item,
-        money: _.parseInt(item.money),
-      }
-    })
-    .value()
-
+  const monthTotalData = await Ledger.queryByMonth(yearMonth)
   return await client.validateAndReplyMessage(event.replyToken, flexMonthTotal({ monthTotalData, yearMonth }))
 }

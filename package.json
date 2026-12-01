@@ -10,7 +10,10 @@
     "dev": "node dev-app.js",
     "ngrok": "ngrok http 3000",
     "repl": "node --experimental-repl-await repl.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "setup": "bash scripts/setup-google-sheets.sh",
+    "migrate": "node scripts/migrate-ledger.js",
+    "chat": "node scripts/local-chat.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@google-cloud/functions-framework": "^3.1.2",
@@ -26,6 +29,7 @@
     "eslint-plugin-promise": "^4.2.1",
     "eslint-plugin-standard": "^4.0.1",
     "express": "^4.17.1",
+    "google-auth-library": "^11.3.2",
     "linebot": "^1.6.0",
     "lodash": "^4.17.20",
     "papaparse": "^5.3.0",

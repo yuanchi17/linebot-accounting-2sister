@@ -31,6 +31,16 @@ const handleEvent = async ctx => {
   }
 }
 
+// LIFF 網頁與 API（/api 需要解析 JSON；webhook 的 body 由 LINE middleware 自己處理）
+app.use('/api', express.json())
+app.use(async (req, res, next) => {
+  try {
+    if (!await require('./src/routes/liff')(req, res)) next()
+  } catch (err) {
+    next(err)
+  }
+})
+
 app.post('/', middleware, async (req, res) => {
   try {
     // 處理 access token

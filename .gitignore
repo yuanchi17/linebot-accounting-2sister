@@ -118,3 +118,10 @@ dist
 .pnp.*
 
 ngrok.exe
+# 資料整理腳本輸出
+migration-report.csv
+
+# agent skills (mattpocock/skills)
+.agents/
+.claude/
+skills-lock.json

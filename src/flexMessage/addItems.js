@@ -1,5 +1,6 @@
 const _ = require('lodash')
 const dayjs = require('dayjs')
+const { liffUrl } = require('../utils/liff')
 
 module.exports = accountItems => {
   const spendItems = accountItems['支出'] || []
@@ -8,6 +9,9 @@ module.exports = accountItems => {
     date: spendItems[0]?.date || incomeItems[0]?.date,
     id: spendItems[0]?.id || incomeItems[0]?.id,
   }
+  // 有設定 LIFF 就開頁面，否則用舊的 postback 流程
+  const month = dayjs(accountItem.date).format('YYYY.MM')
+  const statsUrl = liffUrl({ tab: 'stats', month })
 
   return {
     altText: `記帳 - ${accountItem.date}`,
@@ -98,18 +102,8 @@ module.exports = accountItems => {
       footer: {
         type: 'box',
         layout: 'horizontal',
-        spacing: 'md',
+        spacing: 'sm',
         contents: [
-          {
-            type: 'button',
-            style: 'primary',
-            height: 'sm',
-            action: {
-              type: 'postback',
-              label: '當月統計',
-              data: JSON.stringify(['monthTotal', dayjs(accountItem.date).format('YYYY.MM')]),
-            },
-          },
           {
             type: 'button',
             style: 'secondary',
@@ -119,6 +113,18 @@ module.exports = accountItems => {
               label: '使用說明',
               text: '二姐記帳使用說明',
             },
+          },
+          {
+            type: 'button',
+            style: 'primary',
+            height: 'sm',
+            action: statsUrl
+              ? { type: 'uri', label: `${dayjs(accountItem.date).month() + 1}月分析`, uri: statsUrl }
+              : {
+                type: 'postback',
+                label: `${dayjs(accountItem.date).month() + 1}月分析`,
+                data: JSON.stringify(['monthTotal', dayjs(accountItem.date).format('YYYY.MM')]),
+              },
           },
         ],
       },

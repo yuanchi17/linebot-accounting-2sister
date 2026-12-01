@@ -1,11 +1,27 @@
 const _ = require('lodash')
+const { monthStats } = require('../services/stats')
 
 module.exports = ({ monthTotalData, yearMonth }) => {
-  const spendItems = _.filter(monthTotalData, { type: '支出' }) || []
-  const incomeItems = _.filter(monthTotalData, { type: '收入' }) || []
+  const { income, spend } = monthStats(monthTotalData)
+
+  const section = (label, data, color) => [
+    { type: 'separator' },
+    { type: 'text', text: `${label}明細  共 $${data.total}`, weight: 'bold', size: 'sm', color },
+    ...(data.items.length
+      ? _.map(data.items, item => ({
+        type: 'box',
+        layout: 'horizontal',
+        contents: [
+          { type: 'text', text: item.title, size: 'sm', wrap: true, flex: 4 },
+          { type: 'text', text: `$${item.money}`, size: 'sm', align: 'end', flex: 3 },
+          { type: 'text', text: `${item.percent}%`, size: 'sm', align: 'end', flex: 2, color: '#888888' },
+        ],
+      }))
+      : [{ type: 'text', text: '沒有資料', size: 'sm', color: '#888888' }]),
+  ]
 
   return {
-    altText: `當月統計 - ${yearMonth}`,
+    altText: `${_.parseInt(_.split(yearMonth, '.')[1])}月統計 - ${yearMonth}`,
     type: 'flex',
     contents: {
       type: 'bubble',
@@ -20,7 +36,7 @@ module.exports = ({ monthTotalData, yearMonth }) => {
             contents: [
               {
                 type: 'text',
-                text: `當月統計 - ${yearMonth}`,
+                text: `${_.parseInt(_.split(yearMonth, '.')[1])}月統計 - ${yearMonth}`,
                 size: 'sm',
               },
             ],
@@ -32,21 +48,26 @@ module.exports = ({ monthTotalData, yearMonth }) => {
             contents: [
               {
                 type: 'text',
-                text: `收入：$${_.sumBy(incomeItems, 'money') || 0}`,
+                text: `收入：$${income.total}`,
                 weight: 'bold',
                 size: 'md',
               },
               {
                 type: 'text',
-                text: `支出：$${_.sumBy(spendItems, 'money') || 0}`,
+                text: `支出：$${spend.total}`,
+                weight: 'bold',
+                size: 'md',
+              },
+              {
+                type: 'text',
+                text: `結餘：$${income.total - spend.total}`,
                 weight: 'bold',
                 size: 'md',
               },
             ],
           },
-          {
-            type: 'separator',
-          },
+          ...section('支出', spend, '#C62828'),
+          ...section('收入', income, '#2E7D32'),
         ],
       },
       footer: {
