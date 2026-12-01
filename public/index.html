@@ -42,6 +42,9 @@
   header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0 8px; }
   .months { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .months .label { font-size: 22px; font-weight: 700; }
+  /* 點日期標題直接開啟原生的日期選擇器：透明的 input 蓋在標題上，點擊的就是真正的 input */
+  .pick { position: relative; flex: 1; text-align: center; padding: 8px 0; border-radius: 12px; cursor: pointer; }
+  .pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
   .nav {
     width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--line);
     background: var(--card); font-size: 22px; cursor: pointer;
@@ -55,13 +58,18 @@
   .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
   .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
-  .summary div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; }
+  .summary button {
+    background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 10px 6px;
+    text-align: center; cursor: pointer; min-width: 0;
+  }
+  .summary button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
   .summary small { display: block; color: var(--muted); font-size: 14px; }
-  .summary b { font-size: 18px; }
+  .summary b { font-size: 18px; overflow-wrap: anywhere; }
+  .hint { color: var(--muted); font-size: 14px; margin: -4px 0 8px; }
   .income { color: var(--income); }
   .spend { color: var(--spend); }
 
-  .day { margin: 18px 0 6px; font-size: 15px; color: var(--muted); font-weight: 600; }
+  .day { scroll-margin-top: 150px; margin: 18px 0 6px; font-size: 15px; color: var(--muted); font-weight: 600; }
   .row {
     display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
     background: var(--card); border: 1px solid var(--line); border-radius: 12px;
@@ -101,10 +109,15 @@
   .sheet h3 { margin: 0 0 12px; font-size: 19px; }
   .field { margin-bottom: 12px; }
   .field label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+  .field { min-width: 0; }
   .field input[type="text"], .field input[type="date"], .field input[type="number"] {
-    width: 100%; padding: 12px; font: inherit; border: 1px solid var(--line); border-radius: 10px;
-    background: var(--bg); color: var(--text);
+    display: block; width: 100%; min-width: 0; max-width: 100%; padding: 12px; font: inherit; font-size: 16px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text);
   }
+  /* iOS 的日期欄位有固有寬度，會把表單撐出畫面，要取消原生外觀並限制寬度 */
+  .field input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 50px; text-align: left; }
+  .field input[type="date"]::-webkit-date-and-time-value { text-align: left; min-width: 0; }
+  .sheet { overflow-x: hidden; }
   .seg { display: flex; gap: 8px; }
   .seg button { flex: 1; padding: 11px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-weight: 600; }
   .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
@@ -122,7 +135,10 @@
   <header>
     <div class="months">
       <button class="nav" id="prev" aria-label="上個月">◀</button>
-      <div class="label" id="monthLabel"></div>
+      <label class="label pick" for="jump">
+        <span id="monthLabel"></span>
+        <input type="date" id="jump" aria-label="選擇日期">
+      </label>
       <button class="nav" id="next" aria-label="下個月">▶</button>
     </div>
     <div class="tabs" role="tablist">
@@ -168,7 +184,8 @@
   const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 
   const $ = id => document.getElementById(id)
-  const state = { tab: 'list', month: '', data: null, editing: null, idToken: '' }
+  // kind：下方顯示全部（all）、只看收入或只看支出；jumpTo：選了日期後要捲到的那一天（YYYY.MM.DD）
+  const state = { tab: 'list', month: '', data: null, editing: null, idToken: '', kind: 'all', jumpTo: '' }
 
   const money = n => '$' + Number(n).toLocaleString('en-US')
   const monthKey = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -222,23 +239,52 @@
     const d = state.data
     if (!d) return ($('content').innerHTML = '<div class="loading">載入中…</div>')
 
+    // 點「收入」「支出」，下方只顯示該類；再點一次或點「結餘」回到全部
+    const pressed = k => String(state.kind === k)
     const summary = `<div class="summary">
-      <div><small>收入</small><b class="income">${money(d.summary.income)}</b></div>
-      <div><small>支出</small><b class="spend">${money(d.summary.spend)}</b></div>
-      <div><small>結餘</small><b>${money(d.summary.balance)}</b></div></div>`
-    $('content').innerHTML = summary + (state.tab === 'list' ? renderList(d) : renderStats(d))
+      <button data-kind="收入" aria-pressed="${pressed('收入')}"><small>收入</small><b class="income">${money(d.summary.income)}</b></button>
+      <button data-kind="支出" aria-pressed="${pressed('支出')}"><small>支出</small><b class="spend">${money(d.summary.spend)}</b></button>
+      <button data-kind="all" aria-pressed="false"><small>結餘</small><b>${money(d.summary.balance)}</b></button></div>
+      <div class="hint">${state.kind === 'all' ? '點「收入」或「支出」可只看那一類' : `目前只看${state.kind}，點「結餘」回到全部`}</div>`
+    const body = state.tab === 'list' ? renderList(d) : renderStats(d)
+    $('content').innerHTML = summary + body
     document.querySelectorAll('.row').forEach(el => { el.onclick = () => openForm(el.dataset.id) })
+    document.querySelectorAll('.summary button').forEach(el => {
+      el.onclick = () => {
+        state.kind = el.dataset.kind !== 'all' && state.kind === el.dataset.kind ? 'all' : el.dataset.kind
+        render()
+      }
+    })
+    syncJump()
+    scrollToJumpDate()
+  }
+
+  // 日期選擇器：開啟時停在已選的日期，沒選過就停在這個月 1 號
+  const syncJump = () => {
+    const inMonth = state.jumpTo && state.jumpTo.startsWith(state.month + '.')
+    $('jump').value = (inMonth ? state.jumpTo : state.month + '.01').replaceAll('.', '-')
+    $('jump').max = new Date().toLocaleDateString('sv-SE') // 今天，格式 YYYY-MM-DD
+  }
+
+  // 選了日期後，明細捲到那一天；那天沒有記帳就捲到它之前最近的一天（明細由新到舊排列）
+  const scrollToJumpDate = () => {
+    if (!state.jumpTo || state.tab !== 'list') return
+    const days = [...document.querySelectorAll('.day')]
+    const target = days.find(el => el.dataset.date <= state.jumpTo)
+    state.jumpTo = ''
+    if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
 
   const renderList = d => {
-    if (!d.records.length) return '<div class="empty">這個月還沒有記帳</div>'
+    const records = state.kind === 'all' ? d.records : d.records.filter(r => r.type === state.kind)
+    if (!records.length) return `<div class="empty">${state.kind === 'all' ? '這個月還沒有記帳' : `這個月沒有${state.kind}`}</div>`
     let html = ''
     let lastDate = ''
-    for (const r of d.records) {
+    for (const r of records) {
       if (r.date !== lastDate) {
         lastDate = r.date
         const [y, m, day] = r.date.split('.').map(Number)
-        html += `<div class="day">${m}/${day}（${WEEK[new Date(y, m - 1, day).getDay()]}）</div>`
+        html += `<div class="day" data-date="${esc(r.date)}">${m}/${day}（${WEEK[new Date(y, m - 1, day).getDay()]}）</div>`
       }
       const income = r.type === '收入'
       html += `<button class="row" data-id="${esc(r.id)}">
@@ -273,7 +319,13 @@
       <div class="chart">${donut(items, data.total, title)}<ul class="legend">${legend}</ul></div></div>`
   }
 
-  const renderStats = d => section('支出', 'spend', d.stats.spend) + section('收入', 'income', d.stats.income)
+  const renderStats = d => {
+    const spend = section('支出', 'spend', d.stats.spend)
+    const income = section('收入', 'income', d.stats.income)
+    if (state.kind === '支出') return spend
+    if (state.kind === '收入') return income
+    return spend + income
+  }
 
   // ---------- 資料 ----------
   const load = async () => {
@@ -351,8 +403,19 @@
   document.querySelectorAll('#typeSeg button').forEach(b => { b.onclick = () => setType(b.dataset.type) })
 
   // ---------- 切換月份、分頁 ----------
-  $('prev').onclick = () => { state.month = shiftMonth(state.month, -1); load() }
-  $('next').onclick = () => { if (state.month < currentMonth()) { state.month = shiftMonth(state.month, 1); load() } }
+  $('prev').onclick = () => { state.month = shiftMonth(state.month, -1); state.jumpTo = ''; load() }
+  $('next').onclick = () => { if (state.month < currentMonth()) { state.month = shiftMonth(state.month, 1); state.jumpTo = ''; load() } }
+
+  // 選日期：切到那一天所在的月份，明細再捲到那一天
+  $('jump').onchange = () => {
+    const value = $('jump').value // YYYY-MM-DD，可能是空的
+    if (!value) return
+    const month = value.slice(0, 7).replace('-', '.')
+    state.jumpTo = value.replaceAll('-', '.')
+    if (month === state.month) return render()
+    state.month = month
+    load()
+  }
   document.querySelectorAll('.tab').forEach(t => { t.onclick = () => { state.tab = t.dataset.tab; render() } })
 
   // ---------- 啟動 ----------
