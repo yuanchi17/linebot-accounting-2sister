@@ -12,7 +12,6 @@ module.exports = accountItems => {
   // 有設定 LIFF 就開頁面，否則用舊的 postback 流程
   const month = dayjs(accountItem.date).format('YYYY.MM')
   const statsUrl = liffUrl({ tab: 'stats', month })
-  const listUrl = liffUrl({ tab: 'list', month })
 
   return {
     altText: `記帳 - ${accountItem.date}`,
@@ -102,41 +101,9 @@ module.exports = accountItems => {
       },
       footer: {
         type: 'box',
-        layout: 'vertical',
+        layout: 'horizontal',
         spacing: 'sm',
         contents: [
-          {
-            type: 'box',
-            layout: 'horizontal',
-            spacing: 'sm',
-            contents: [
-              {
-                type: 'button',
-                style: 'primary',
-                height: 'sm',
-                action: statsUrl
-                  ? { type: 'uri', label: `${dayjs(accountItem.date).month() + 1}月統計`, uri: statsUrl }
-                  : {
-                    type: 'postback',
-                    label: `${dayjs(accountItem.date).month() + 1}月統計`,
-                    data: JSON.stringify(['monthTotal', dayjs(accountItem.date).format('YYYY.MM')]),
-                  },
-              },
-              {
-                type: 'button',
-                style: 'primary',
-                color: '#ffdd00',
-                height: 'sm',
-                action: listUrl
-                  ? { type: 'uri', label: '查詢', uri: listUrl }
-                  : {
-                    type: 'postback',
-                    label: '查詢',
-                    data: JSON.stringify(['query', { mode: 'month', key: dayjs(accountItem.date).format('YYYY.MM'), page: 1 }]),
-                  },
-              },
-            ],
-          },
           {
             type: 'button',
             style: 'secondary',
@@ -146,6 +113,18 @@ module.exports = accountItems => {
               label: '使用說明',
               text: '二姐記帳使用說明',
             },
+          },
+          {
+            type: 'button',
+            style: 'primary',
+            height: 'sm',
+            action: statsUrl
+              ? { type: 'uri', label: `${dayjs(accountItem.date).month() + 1}月分析`, uri: statsUrl }
+              : {
+                type: 'postback',
+                label: `${dayjs(accountItem.date).month() + 1}月分析`,
+                data: JSON.stringify(['monthTotal', dayjs(accountItem.date).format('YYYY.MM')]),
+              },
           },
         ],
       },
