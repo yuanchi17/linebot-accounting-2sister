@@ -31,6 +31,12 @@ functions.http('main', async (req, res) => {
     // LIFF 網頁與 API；其餘是 LINE webhook
     if (await require('./src/routes/liff')(req, res)) return
 
+    // 其餘都是 LINE webhook，先確認請求真的來自 LINE，避免有人偽造事件
+    if (!require('./src/utils/webhookSignature').isValidWebhook(req)) {
+      log('WARNING', 'webhook 簽章驗證失敗')
+      return res.status(401).send('invalid signature')
+    }
+
     const ctx = { req }
 
     // 處理 events
